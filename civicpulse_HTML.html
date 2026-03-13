@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CivicPulse | Civic Issue Reporting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+<style>
+:root {
+  --primary: #3b82f6;
+  --primary-dark: #2563eb;
+  --primary-glow: rgba(59,130,246,0.25);
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --bg: #080e1a;
+  --bg2: #0d1526;
+  --surface: #111827;
+  --surface2: #1a2438;
+  --glass: rgba(255,255,255,0.04);
+  --glass-border: rgba(255,255,255,0.08);
+  --text: #f0f4ff;
+  --text-muted: #6b7fa3;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 20px 60px rgba(0,0,0,0.5);
+  --transition: all 0.25s cubic-bezier(0.4,0,0.2,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'DM Sans',system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.6;
+  overflow-x:hidden;
+  min-height:100vh;
+}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--surface2);border-radius:99px}
+
+/* ── BACKGROUND ── */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 60% 50% at 80% 10%, rgba(59,130,246,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 60% at 20% 80%, rgba(16,185,129,0.06) 0%, transparent 55%);
+}
+.noise{
+  position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.025;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:200px 200px;
+}
+
+/* ── GLASS ── */
+.glass{
+  background:var(--glass);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid var(--glass-border);
+  border-radius:var(--radius);
+}
+.card{
+  background:var(--surface);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:var(--radius);
+}
+
+/* ── CONTAINER ── */
+.container{max-width:1200px;margin:0 auto;padding:0 1.5rem;position:relative;z-index:1}
+
+/* ── NAV ── */
+nav{
+  height:70px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:900;
+  background:rgba(8,14,26,0.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(255,255,255,0.05);
+}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;width:100%}
+.logo{
+  font-weight:800;font-size:1.35rem;letter-spacing:-0.02em;text-decoration:none;
+  background:linear-gradient(135deg,var(--primary),var(--success));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.nav-links{display:flex;gap:2rem;list-style:none}
+.nav-links a{color:var(--text-muted);text-decoration:none;font-weight:500;font-size:0.9rem;transition:var(--transition)}
+.nav-links a:hover{color:var(--text)}
+.nav-right{display:flex;align-items:center;gap:0.75rem}
+#user-profile{display:flex;align-items:center;gap:0.75rem}
+.user-chip{
+  display:flex;align-items:center;gap:0.6rem;
+  padding:0.35rem 0.9rem 0.35rem 0.5rem;
+  background:var(--surface2);border:1px solid var(--glass-border);border-radius:99px;
+  font-size:0.85rem;font-weight:600;
+}
+.user-avatar-sm{
+  width:26px;height:26px;border-radius:50%;
+  background:linear-gradient(135deg,var(--primary),var(--success));
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.7rem;font-weight:700;color:#fff;flex-shrink:0;
+}
+
+/* ── BUTTONS ── */
+.btn{
+  display:inline-flex;align-items:center;gap:0.45rem;
+  padding:0.55rem 1.1rem;border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;
+  font-size:0.875rem;font-weight:600;cursor:pointer;border:none;
+  transition:var(--transition);outline:none;white-space:nowrap;
+}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--primary);color:#fff;box-shadow:0 4px 16px rgba(59,130,246,0.3)}
+.btn-primary:hover{background:var(--primary-dark);transform:translateY(-1px);box-shadow:0 6px 24px rgba(59,130,246,0.4)}
+.btn-secondary{background:var(--surface2);color:var(--text-muted);border:1px solid var(--glass-border)}
+.btn-secondary:hover{color:var(--text);background:var(--surface)}
+.btn-ghost{background:transparent;color:var(--text-muted);border:1px solid var(--glass-border)}
+.btn-ghost:hover{color:var(--text);border-color:rgba(255,255,255,0.2)}
+.btn-danger{background:rgba(239,68,68,0.15);color:var(--danger);border:1px solid rgba(239,68,68,0.2)}
+.btn-danger:hover{background:rgba(239,68,68,0.25)}
+.btn-lg{padding:0.8rem 1.6rem;font-size:1rem;border-radius:var(--radius-sm)}
+.btn-sm{padding:0.35rem 0.75rem;font-size:0.78rem}
+.btn-full{width:100%;justify-content:center}
+.btn:disabled{opacity:0.5;cursor:not-allowed;transform:none !important}
+
+/* ── HERO ── */
+.hero{
+  padding:7rem 0 5rem;text-align:center;position:relative;z-index:1;
+}
+.hero-eyebrow{
+  display:inline-flex;align-items:center;gap:0.5rem;
+  padding:0.3rem 0.9rem;border-radius:99px;
+  background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);
+  font-size:0.78rem;font-weight:600;color:var(--primary);letter-spacing:0.06em;text-transform:uppercase;
+  margin-bottom:1.5rem;
+}
+.hero h1{
+  font-size:clamp(2.4rem,5vw,4rem);font-weight:800;letter-spacing:-0.03em;line-height:1.15;
+  margin-bottom:1.25rem;
+}
+.hero h1 span{
+  background:linear-gradient(135deg,var(--primary),var(--success));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero p{font-size:1.1rem;color:var(--text-muted);max-width:560px;margin:0 auto 2.5rem;line-height:1.7}
+.hero-actions{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+.hero-stats{
+  display:flex;gap:3rem;justify-content:center;margin-top:3.5rem;
+  padding-top:2.5rem;border-top:1px solid rgba(255,255,255,0.06);
+  flex-wrap:wrap;gap:2rem;
+}
+.hero-stat-val{font-size:1.8rem;font-weight:800;letter-spacing:-0.03em}
+.hero-stat-lbl{font-size:0.8rem;color:var(--text-muted);margin-top:2px}
+
+/* ── SECTION HEADINGS ── */
+.section-header{margin-bottom:2rem}
+.section-title{font-size:1.6rem;font-weight:800;letter-spacing:-0.02em;margin-bottom:0.4rem}
+.section-sub{color:var(--text-muted);font-size:0.95rem}
+
+/* ── FILTER BAR ── */
+.filter-bar{
+  display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;align-items:center;
+}
+.filter-btn{
+  padding:0.4rem 1rem;border-radius:99px;font-size:0.8rem;font-weight:600;
+  background:var(--surface2);border:1px solid var(--glass-border);
+  color:var(--text-muted);cursor:pointer;transition:var(--transition);
+}
+.filter-btn.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.filter-btn:hover:not(.active){color:var(--text);border-color:rgba(255,255,255,0.15)}
+.search-box{
+  display:flex;align-items:center;gap:0.5rem;
+  padding:0.4rem 0.9rem;border-radius:99px;
+  background:var(--surface2);border:1px solid var(--glass-border);
+  flex:1;max-width:280px;
+}
+.search-box i{color:var(--text-muted);font-size:0.8rem}
+.search-box input{
+  background:none;border:none;outline:none;color:var(--text);
+  font-family:'DM Sans',sans-serif;font-size:0.85rem;width:100%;
+}
+.search-box input::placeholder{color:var(--text-muted)}
+
+/* ── MAP ── */
+#map-section{padding:2rem 0 3rem;position:relative;z-index:1}
+#map-container{
+  height:520px;border-radius:var(--radius);overflow:hidden;position:relative;
+  border:1px solid var(--glass-border);
+  box-shadow:0 0 0 1px rgba(255,255,255,0.03),var(--shadow);
+}
+#map{height:100%;width:100%}
+.map-legend{
+  position:absolute;bottom:16px;left:16px;z-index:400;
+  background:rgba(8,14,26,0.9);border:1px solid var(--glass-border);
+  border-radius:var(--radius-sm);padding:0.75rem 1rem;
+  backdrop-filter:blur(10px);
+}
+.map-legend h4{font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.6rem}
+.legend-item{display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;margin-bottom:0.3rem}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.map-overlay-btn{
+  position:absolute;top:14px;right:14px;z-index:400;
+}
+
+/* ── REPORTS GRID ── */
+#reports-section{padding:2rem 0 4rem;position:relative;z-index:1}
+.reports-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.25rem;
+}
+.report-card{
+  padding:1.5rem;transition:var(--transition);cursor:pointer;position:relative;overflow:hidden;
+}
+.report-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,var(--primary),var(--success));
+  transform:scaleX(0);transform-origin:left;transition:var(--transition);
+}
+.report-card:hover{transform:translateY(-4px);border-color:rgba(255,255,255,0.12)}
+.report-card:hover::before{transform:scaleX(1)}
+.report-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.75rem}
+.report-type-icon{
+  width:40px;height:40px;border-radius:var(--radius-sm);
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;
+}
+.report-meta{font-size:0.78rem;color:var(--text-muted);display:flex;align-items:center;gap:0.4rem;margin-top:0.75rem}
+.report-addr{
+  font-size:0.8rem;color:var(--text-muted);margin-top:0.5rem;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.report-desc{font-size:0.9rem;color:var(--text);line-height:1.5;margin-top:0.5rem;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.report-img{
+  width:100%;height:140px;object-fit:cover;border-radius:var(--radius-sm);
+  margin-top:0.75rem;border:1px solid var(--glass-border);
+}
+.report-actions{display:flex;gap:0.5rem;margin-top:1rem;align-items:center;justify-content:space-between}
+.upvote-btn{
+  display:flex;align-items:center;gap:0.4rem;
+  padding:0.35rem 0.75rem;border-radius:99px;
+  background:var(--surface2);border:1px solid var(--glass-border);
+  color:var(--text-muted);font-size:0.8rem;font-weight:600;cursor:pointer;transition:var(--transition);
+}
+.upvote-btn:hover,.upvote-btn.voted{background:rgba(59,130,246,0.15);border-color:rgba(59,130,246,0.3);color:var(--primary)}
+
+/* ── STATUS BADGES ── */
+.status-badge{
+  padding:0.2rem 0.65rem;border-radius:99px;font-size:0.7rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:0.06em;white-space:nowrap;
+}
+.status-open{background:rgba(239,68,68,0.15);color:var(--danger);border:1px solid rgba(239,68,68,0.2)}
+.status-in-progress,.status-progress{background:rgba(245,158,11,0.15);color:var(--warning);border:1px solid rgba(245,158,11,0.2)}
+.status-resolved{background:rgba(16,185,129,0.15);color:var(--success);border:1px solid rgba(16,185,129,0.2)}
+
+/* ── MODAL ── */
+.modal{
+  position:fixed;inset:0;z-index:1000;
+  background:rgba(4,8,18,0.85);backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;padding:1rem;
+  opacity:0;pointer-events:none;transition:opacity 0.25s ease;
+}
+.modal.active{opacity:1;pointer-events:auto}
+.modal-box{
+  width:100%;max-width:480px;max-height:90vh;overflow-y:auto;
+  background:var(--surface);border:1px solid rgba(255,255,255,0.1);
+  border-radius:20px;padding:2.25rem;
+  transform:translateY(12px) scale(0.97);transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow:0 40px 80px rgba(0,0,0,0.6);
+}
+.modal.active .modal-box{transform:translateY(0) scale(1)}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
+.modal-title{font-size:1.25rem;font-weight:700;letter-spacing:-0.01em}
+.modal-close{
+  width:32px;height:32px;border-radius:50%;background:var(--surface2);
+  border:1px solid var(--glass-border);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--text-muted);transition:var(--transition);
+}
+.modal-close:hover{color:var(--text);background:var(--surface)}
+
+/* ── FORMS ── */
+.form-group{margin-bottom:1.25rem}
+.form-group label{
+  display:block;margin-bottom:0.45rem;font-size:0.8rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:0.07em;color:var(--text-muted);
+}
+input,select,textarea{
+  width:100%;padding:0.7rem 0.9rem;
+  background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
+  border-radius:var(--radius-sm);color:var(--text);
+  font-family:'DM Sans',sans-serif;font-size:0.9rem;outline:none;transition:var(--transition);
+}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);background:rgba(59,130,246,0.05)}
+select option{background:var(--surface);color:var(--text)}
+textarea{resize:vertical;min-height:90px;line-height:1.5}
+input[type="file"]{
+  padding:0.5rem 0.75rem;cursor:pointer;
+  color:var(--text-muted);font-size:0.85rem;
+}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.form-error{color:var(--danger);font-size:0.8rem;margin-top:0.35rem}
+.form-divider{text-align:center;color:var(--text-muted);font-size:0.85rem;margin:1rem 0;position:relative}
+.form-divider::before,.form-divider::after{
+  content:'';position:absolute;top:50%;width:40%;height:1px;background:var(--glass-border);
+}
+.form-divider::before{left:0}.form-divider::after{right:0}
+.location-pinned{
+  display:flex;align-items:center;gap:0.5rem;
+  padding:0.5rem 0.75rem;border-radius:var(--radius-sm);
+  background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.2);
+  color:var(--success);font-size:0.85rem;font-weight:600;margin-bottom:1rem;
+}
+
+/* ── DASHBOARD ── */
+#dashboard-section{padding:2rem 0 4rem;position:relative;z-index:1}
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:2rem}
+.dash-stat{
+  padding:1.25rem;border-radius:var(--radius);text-align:center;
+  border:1px solid rgba(255,255,255,0.06);background:var(--surface);
+}
+.dash-stat-val{font-size:2rem;font-weight:800;letter-spacing:-0.03em}
+.dash-stat-lbl{font-size:0.75rem;color:var(--text-muted);margin-top:4px;font-weight:500}
+.dash-card{padding:1.35rem;margin-bottom:0;transition:var(--transition)}
+.dash-card:hover{border-color:rgba(255,255,255,0.12)}
+.dash-card-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.75rem;gap:1rem}
+.dash-card-info h4{font-size:0.95rem;font-weight:700;margin-bottom:2px}
+.dash-card-info small{font-size:0.78rem;color:var(--text-muted)}
+.status-select{
+  padding:0.3rem 0.6rem;font-size:0.8rem;border-radius:var(--radius-sm);
+  background:var(--surface2);border:1px solid var(--glass-border);color:var(--text);
+  cursor:pointer;
+}
+
+/* ── TOAST ── */
+.toast-container{position:fixed;bottom:1.5rem;right:1.5rem;z-index:2000;display:flex;flex-direction:column;gap:0.6rem}
+.toast{
+  display:flex;align-items:center;gap:0.75rem;
+  padding:0.75rem 1.1rem;border-radius:var(--radius-sm);min-width:240px;
+  font-size:0.875rem;font-weight:500;
+  background:var(--surface);border:1px solid rgba(255,255,255,0.1);
+  box-shadow:0 8px 32px rgba(0,0,0,0.4);
+  animation:toastIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+.toast-success{border-left:3px solid var(--success)}
+.toast-error{border-left:3px solid var(--danger)}
+.toast-info{border-left:3px solid var(--primary)}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(20px)}}
+.toast.out{animation:toastOut 0.3s ease both}
+
+/* ── EMPTY STATE ── */
+.empty-state{
+  text-align:center;padding:4rem 1rem;
+  display:flex;flex-direction:column;align-items:center;gap:0.75rem;
+}
+.empty-icon{
+  width:64px;height:64px;border-radius:50%;background:var(--surface2);
+  display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin-bottom:0.5rem;
+}
+.empty-state h3{font-size:1.05rem;font-weight:700}
+.empty-state p{color:var(--text-muted);font-size:0.9rem;max-width:280px;line-height:1.5}
+
+/* ── REPORT DETAIL MODAL ── */
+.detail-img{width:100%;max-height:220px;object-fit:cover;border-radius:var(--radius-sm);margin-bottom:1rem}
+.detail-row{display:flex;justify-content:space-between;padding:0.6rem 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:0.88rem}
+.detail-row:last-child{border-bottom:none}
+.detail-label{color:var(--text-muted);font-weight:500}
+.comments-section{margin-top:1.25rem}
+.comment{
+  padding:0.75rem;background:var(--surface2);border-radius:var(--radius-sm);
+  margin-bottom:0.6rem;font-size:0.85rem;line-height:1.5;
+}
+.comment-meta{font-size:0.75rem;color:var(--text-muted);margin-top:0.3rem}
+.add-comment{display:flex;gap:0.5rem;margin-top:0.75rem}
+.add-comment input{flex:1}
+
+/* ── FOOTER ── */
+footer{
+  border-top:1px solid rgba(255,255,255,0.05);
+  padding:2.5rem 0;text-align:center;
+  color:var(--text-muted);font-size:0.85rem;
+  position:relative;z-index:1;
+}
+footer strong{color:var(--text)}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp 0.4s ease both}
+
+/* ── RESPONSIVE ── */
+@media(max-width:768px){
+  .nav-links{display:none}
+  .hero h1{font-size:2.2rem}
+  .hero-stats{gap:1.5rem}
+  .reports-grid{grid-template-columns:1fr}
+  .form-row{grid-template-columns:1fr}
+  .modal-box{padding:1.5rem}
+  .dash-stats{grid-template-columns:repeat(2,1fr)}
+}
+
+/* ── UTILITY ── */
+.hidden{display:none !important}
+.w-100{width:100%}
+.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.mt-4{margin-top:1rem}
+.mb-4{margin-bottom:1rem}.mb-0{margin-bottom:0}
+.flex{display:flex}.items-center{align-items:center}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}
+.text-muted{color:var(--text-muted)}
+.text-sm{font-size:0.85rem}
+.text-xs{font-size:0.75rem}
+.font-mono{font-family:'DM Mono',monospace}
+.text-success{color:var(--success)}
+.text-danger{color:var(--danger)}
+.text-warning{color:var(--warning)}
+.text-primary{color:var(--primary)}
+</style>
+</head>
+<body>
+<div class="noise"></div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  NAV
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<div class="container">
+  <nav>
+    <div class="nav-inner">
+      <a href="#" class="logo"><i class="fa-solid fa-city" style="font-size:1rem"></i> CivicPulse</a>
+      <ul class="nav-links">
+        <li><a href="#map-section"><i class="fa-solid fa-map-location-dot" style="margin-right:0.35rem;font-size:0.8rem"></i>Map</a></li>
+        <li><a href="#reports-section"><i class="fa-solid fa-list" style="margin-right:0.35rem;font-size:0.8rem"></i>Reports</a></li>
+        <li id="nav-dashboard" class="hidden"><a href="#dashboard-section"><i class="fa-solid fa-gauge" style="margin-right:0.35rem;font-size:0.8rem"></i>Dashboard</a></li>
+      </ul>
+      <div class="nav-right">
+        <div id="auth-buttons">
+          <button class="btn btn-ghost btn-sm" onclick="openModal('login-modal')">Login</button>
+          <button class="btn btn-primary btn-sm" onclick="openModal('register-modal')">Sign Up</button>
+        </div>
+        <div id="user-profile" class="hidden">
+          <div class="user-chip">
+            <div class="user-avatar-sm" id="nav-avatar">?</div>
+            <span id="username-display"></span>
+            <span id="nav-role-badge"></span>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+        </div>
+      </div>
+    </div>
+  </nav>
+</div>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  HERO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-eyebrow fade-up">
+      <i class="fa-solid fa-signal"></i> Live City Issue Tracker
+    </div>
+    <h1 class="fade-up" style="animation-delay:0.05s">
+      Report Civic Issues.<br/>
+      <span>Building a Better City Together.</span>
+    </h1>
+    <p class="fade-up" style="animation-delay:0.1s">
+      Empowering citizens to report potholes, broken lights, and more.
+      Transparent resolution tracking for a cleaner, safer community.
+    </p>
+    <div class="hero-actions fade-up" style="animation-delay:0.15s">
+      <button class="btn btn-primary btn-lg" onclick="checkAuthAndReport()">
+        <i class="fa-solid fa-plus"></i> Submit a Report
+      </button>
+      <button class="btn btn-ghost btn-lg" onclick="document.getElementById('map-section').scrollIntoView({behavior:'smooth'})">
+        <i class="fa-solid fa-map"></i> View Map
+      </button>
+    </div>
+    <div class="hero-stats fade-up" style="animation-delay:0.2s" id="hero-stats">
+      <div><div class="hero-stat-val text-primary" id="stat-total">0</div><div class="hero-stat-lbl">Issues Reported</div></div>
+      <div><div class="hero-stat-val" style="color:var(--danger)" id="stat-open">0</div><div class="hero-stat-lbl">Open Issues</div></div>
+      <div><div class="hero-stat-val" style="color:var(--warning)" id="stat-progress">0</div><div class="hero-stat-lbl">In Progress</div></div>
+      <div><div class="hero-stat-val text-success" id="stat-resolved">0</div><div class="hero-stat-lbl">Resolved</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  MAP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<section id="map-section">
+  <div class="container">
+    <div class="section-header">
+      <h2 class="section-title"><i class="fa-solid fa-map-location-dot text-primary" style="margin-right:0.5rem"></i>Issue Map</h2>
+      <p class="section-sub">Click anywhere on the map to pin a new report location</p>
+    </div>
+    <div id="map-container">
+      <div id="map"></div>
+      <div class="map-legend">
+        <h4><i class="fa-solid fa-circle-info" style="margin-right:0.3rem"></i>Legend</h4>
+        <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>Open</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>In Progress</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div>Resolved</div>
+      </div>
+      <div class="map-overlay-btn">
+        <button class="btn btn-primary btn-sm" onclick="locateMe()"><i class="fa-solid fa-location-crosshairs"></i> My Location</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  REPORTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<section id="reports-section">
+  <div class="container">
+    <div class="section-header">
+      <h2 class="section-title"><i class="fa-solid fa-rectangle-list text-primary" style="margin-right:0.5rem"></i>Community Reports</h2>
+      <p class="section-sub">All civic issues reported by residents</p>
+    </div>
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filterReports('all',this)">All</button>
+      <button class="filter-btn" onclick="filterReports('Open',this)">
+        <i class="fa-solid fa-circle" style="color:var(--danger);font-size:0.5rem;vertical-align:middle"></i> Open
+      </button>
+      <button class="filter-btn" onclick="filterReports('In Progress',this)">
+        <i class="fa-solid fa-circle" style="color:var(--warning);font-size:0.5rem;vertical-align:middle"></i> In Progress
+      </button>
+      <button class="filter-btn" onclick="filterReports('Resolved',this)">
+        <i class="fa-solid fa-circle" style="color:var(--success);font-size:0.5rem;vertical-align:middle"></i> Resolved
+      </button>
+      <div class="search-box" style="margin-left:auto">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" placeholder="Search reports…" oninput="searchReports(this.value)" id="search-input"/>
+      </div>
+    </div>
+    <div class="reports-grid" id="reports-grid"></div>
+  </div>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  OFFICIAL DASHBOARD
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<section id="dashboard-section" class="hidden">
+  <div class="container">
+    <div class="section-header">
+      <h2 class="section-title"><i class="fa-solid fa-gauge text-primary" style="margin-right:0.5rem"></i>Official Dashboard</h2>
+      <p class="section-sub">Manage and update civic issue statuses</p>
+    </div>
+    <div class="dash-stats" id="dash-stats"></div>
+    <div class="reports-grid" id="official-dashboard-list"></div>
+  </div>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  FOOTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<footer>
+  <div class="container">
+    <div style="font-size:1.2rem;font-weight:800;margin-bottom:0.5rem">
+      <span style="background:linear-gradient(135deg,var(--primary),var(--success));-webkit-background-clip:text;-webkit-text-fill-color:transparent">CivicPulse</span>
+    </div>
+    <p>Built for communities. Powered by citizens. &copy; <span id="year"></span></p>
+  </div>
+</footer>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  MODALS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+
+<!-- Login Modal -->
+<div class="modal" id="login-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">Welcome Back 👋</div>
+      <div class="modal-close" onclick="closeModal('login-modal')"><i class="fa-solid fa-xmark"></i></div>
+    </div>
+    <div style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.15);border-radius:var(--radius-sm);padding:0.75rem 1rem;margin-bottom:1.25rem;font-size:0.82rem;color:var(--text-muted)">
+      <strong style="color:var(--primary)">Demo accounts:</strong><br/>
+      Citizen: <span class="font-mono">citizen@demo.com</span> / <span class="font-mono">demo123</span><br/>
+      Official: <span class="font-mono">official@demo.com</span> / <span class="font-mono">demo123</span>
+    </div>
+    <form id="login-form" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label><i class="fa-solid fa-envelope" style="margin-right:0.35rem"></i>Email</label>
+        <input type="email" id="login-email" placeholder="you@example.com" required/>
+      </div>
+      <div class="form-group">
+        <label><i class="fa-solid fa-lock" style="margin-right:0.35rem"></i>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••" required/>
+      </div>
+      <div id="login-error" class="form-error hidden"></div>
+      <button type="submit" class="btn btn-primary btn-full btn-lg mt-4">
+        <i class="fa-solid fa-right-to-bracket"></i> Sign In
+      </button>
+      <div class="form-divider mt-3">or</div>
+      <p style="text-align:center;font-size:0.88rem;color:var(--text-muted)">
+        Don't have an account?
+        <a href="#" style="color:var(--primary);text-decoration:none;font-weight:600" onclick="switchModal('login-modal','register-modal')">Create one</a>
+      </p>
+    </form>
+  </div>
+</div>
+
+<!-- Register Modal -->
+<div class="modal" id="register-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">Create Account 🏙️</div>
+      <div class="modal-close" onclick="closeModal('register-modal')"><i class="fa-solid fa-xmark"></i></div>
+    </div>
+    <form id="register-form" onsubmit="handleRegister(event)">
+      <div class="form-row">
+        <div class="form-group mb-0">
+          <label>Username</label>
+          <input type="text" id="reg-username" placeholder="johndoe" required/>
+        </div>
+        <div class="form-group mb-0">
+          <label>Role</label>
+          <select id="reg-role">
+            <option value="citizen">Citizen</option>
+            <option value="official">City Official</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group mt-3">
+        <label><i class="fa-solid fa-envelope" style="margin-right:0.35rem"></i>Email</label>
+        <input type="email" id="reg-email" placeholder="you@example.com" required/>
+      </div>
+      <div class="form-group">
+        <label><i class="fa-solid fa-lock" style="margin-right:0.35rem"></i>Password</label>
+        <input type="password" id="reg-password" placeholder="Min. 6 characters" required minlength="6"/>
+      </div>
+      <div id="reg-error" class="form-error hidden"></div>
+      <button type="submit" class="btn btn-primary btn-full btn-lg mt-2">
+        <i class="fa-solid fa-user-plus"></i> Create Account
+      </button>
+      <p style="text-align:center;font-size:0.88rem;color:var(--text-muted);margin-top:1rem">
+        Already have an account?
+        <a href="#" style="color:var(--primary);text-decoration:none;font-weight:600" onclick="switchModal('register-modal','login-modal')">Sign in</a>
+      </p>
+    </form>
+  </div>
+</div>
+
+<!-- Submit Report Modal -->
+<div class="modal" id="report-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title"><i class="fa-solid fa-flag" style="margin-right:0.5rem;color:var(--primary)"></i>Submit Civic Report</div>
+      <div class="modal-close" onclick="closeModal('report-modal')"><i class="fa-solid fa-xmark"></i></div>
+    </div>
+    <p class="text-muted text-sm" style="margin-bottom:1.25rem"><i class="fa-solid fa-circle-info" style="margin-right:0.35rem"></i>Click on the map to pin the exact location first.</p>
+    <div id="location-selected-msg" class="location-pinned hidden">
+      <i class="fa-solid fa-circle-check"></i> Location pinned successfully
+      <span id="pinned-coords" class="font-mono text-xs" style="margin-left:auto;opacity:0.7"></span>
+    </div>
+    <form id="report-form" onsubmit="handleReportSubmit(event)">
+      <div class="form-row">
+        <div class="form-group mb-0">
+          <label>Issue Type</label>
+          <select id="report-type" required>
+            <option value="Pothole">🕳️ Pothole</option>
+            <option value="Broken Streetlight">💡 Broken Streetlight</option>
+            <option value="Garbage Dump">🗑️ Garbage Dump</option>
+            <option value="Water Leak">💧 Water Leak</option>
+            <option value="Damaged Road">🛣️ Damaged Road</option>
+            <option value="Blocked Drain">🌊 Blocked Drain</option>
+            <option value="Other">📋 Other</option>
+          </select>
+        </div>
+        <div class="form-group mb-0">
+          <label>Priority</label>
+          <select id="report-priority">
+            <option value="Low">Low</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="High">High</option>
+            <option value="Critical">🚨 Critical</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group mt-3">
+        <label>Description</label>
+        <textarea id="report-description" placeholder="Describe the issue in detail…" required></textarea>
+      </div>
+      <div class="form-group">
+        <label>Photo (optional)</label>
+        <input type="file" id="report-photo" accept="image/*" onchange="previewPhoto(this)"/>
+        <div id="photo-preview-wrap" class="hidden" style="margin-top:0.5rem">
+          <img id="photo-preview" style="width:100%;max-height:140px;object-fit:cover;border-radius:var(--radius-sm);border:1px solid var(--glass-border)"/>
+        </div>
+      </div>
+      <input type="hidden" id="report-lat"/>
+      <input type="hidden" id="report-lng"/>
+      <input type="hidden" id="report-address"/>
+      <div id="report-error" class="form-error hidden"></div>
+      <button type="submit" class="btn btn-primary btn-full btn-lg" id="report-submit-btn">
+        <i class="fa-solid fa-paper-plane"></i> Submit Report
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Report Detail Modal -->
+<div class="modal" id="detail-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" id="detail-title">Report Details</div>
+      <div class="modal-close" onclick="closeModal('detail-modal')"><i class="fa-solid fa-xmark"></i></div>
+    </div>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  SCRIPTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ═══════════════════════════════════════════════════
+//  DATABASE — localStorage
+// ═══════════════════════════════════════════════════
+const LS = {
+  get: k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } },
+  set: (k,v) => localStorage.setItem(k, JSON.stringify(v)),
+};
+
+function initDB() {
+  if (LS.get('cp_users')) return;
+
+  const users = [
+    { id: 1, username: 'CityWatcher', email: 'citizen@demo.com', password: 'demo123', role: 'citizen' },
+    { id: 2, username: 'OfficialJane', email: 'official@demo.com', password: 'demo123', role: 'official' },
+    { id: 3, username: 'AlexSmith', email: 'alex@demo.com', password: 'demo123', role: 'citizen' },
+  ];
+
+  const reports = [
+    {
+      id: 1, user_id: 1, username: 'CityWatcher',
+      type: 'Pothole', priority: 'High',
+      description: 'Large pothole on main street causing traffic hazard. Several vehicles have been damaged.',
+      latitude: 51.508, longitude: -0.095,
+      address: 'Main Street, London, UK',
+      status: 'Open', upvotes: 12, upvoters: [],
+      photo_url: null, comments: [
+        { user: 'AlexSmith', text: 'I hit this yesterday, really dangerous!', date: '2024-01-14' }
+      ],
+      created_at: '2024-01-14T09:30:00Z'
+    },
+    {
+      id: 2, user_id: 3, username: 'AlexSmith',
+      type: 'Broken Streetlight', priority: 'Medium',
+      description: 'Three consecutive streetlights are out on Park Avenue making the area unsafe at night.',
+      latitude: 51.512, longitude: -0.089,
+      address: 'Park Avenue, London, UK',
+      status: 'In Progress', upvotes: 8, upvoters: [],
+      photo_url: null, comments: [],
+      created_at: '2024-01-13T15:20:00Z'
+    },
+    {
+      id: 3, user_id: 1, username: 'CityWatcher',
+      type: 'Garbage Dump', priority: 'Medium',
+      description: 'Illegal garbage dump near the riverside park. The waste has been accumulating for weeks.',
+      latitude: 51.505, longitude: -0.102,
+      address: 'Riverside Park, London, UK',
+      status: 'Resolved', upvotes: 21, upvoters: [],
+      photo_url: null, comments: [
+        { user: 'OfficialJane', text: 'Cleanup team dispatched. Should be clear by Thursday.', date: '2024-01-12' }
+      ],
+      created_at: '2024-01-10T11:00:00Z'
+    },
+    {
+      id: 4, user_id: 3, username: 'AlexSmith',
+      type: 'Water Leak', priority: 'Critical',
+      description: 'Burst water main flooding the road. Water is gushing out near the intersection.',
+      latitude: 51.501, longitude: -0.083,
+      address: 'Baker Street, London, UK',
+      status: 'In Progress', upvotes: 34, upvoters: [],
+      photo_url: null, comments: [],
+      created_at: '2024-01-15T08:00:00Z'
+    },
+    {
+      id: 5, user_id: 1, username: 'CityWatcher',
+      type: 'Damaged Road', priority: 'Low',
+      description: 'Road surface is severely cracked and uneven near the school zone. Dangerous for cyclists.',
+      latitude: 51.515, longitude: -0.075,
+      address: 'School Lane, London, UK',
+      status: 'Open', upvotes: 5, upvoters: [],
+      photo_url: null, comments: [],
+      created_at: '2024-01-12T14:00:00Z'
+    },
+  ];
+
+  LS.set('cp_users', users);
+  LS.set('cp_reports', reports);
+  LS.set('cp_next_user_id', 4);
+  LS.set('cp_next_report_id', 6);
+}
+
+// ═══════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════
+let currentUser = LS.get('cp_session');
+let reportMarker = null;
+let mapInstance = null;
+let activeFilter = 'all';
+let searchTerm = '';
+let reportMarkers = [];
+
+// ═══════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════
+function uid() { return Date.now() + Math.random().toString(36).slice(2, 6); }
+
+function toast(msg, type = 'info', duration = 3500) {
+  const c = document.getElementById('toast-container');
+  const icons = { success: 'fa-circle-check', error: 'fa-circle-xmark', info: 'fa-circle-info' };
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.innerHTML = `<i class="fa-solid ${icons[type]}" style="color:var(--${type === 'info' ? 'primary' : type === 'success' ? 'success' : 'danger'})"></i>${msg}`;
+  c.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, duration);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+function switchModal(from, to) { closeModal(from); openModal(to); }
+
+document.querySelectorAll('.modal').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('active'); });
+});
+
+function typeIcon(type) {
+  const icons = {
+    'Pothole': '🕳️', 'Broken Streetlight': '💡', 'Garbage Dump': '🗑️',
+    'Water Leak': '💧', 'Damaged Road': '🛣️', 'Blocked Drain': '🌊', 'Other': '📋'
+  };
+  return icons[type] || '📍';
+}
+
+function typeColor(type) {
+  const colors = {
+    'Pothole': '#ef4444', 'Broken Streetlight': '#f59e0b', 'Garbage Dump': '#84cc16',
+    'Water Leak': '#3b82f6', 'Damaged Road': '#8b5cf6', 'Blocked Drain': '#06b6d4', 'Other': '#6b7280'
+  };
+  return colors[type] || '#6b7280';
+}
+
+function priorityBadge(p) {
+  const m = { Low: '#6b7280', Medium: '#f59e0b', High: '#ef4444', Critical: '#dc2626' };
+  return `<span style="padding:0.15rem 0.5rem;border-radius:4px;font-size:0.68rem;font-weight:700;background:${m[p]||'#6b7280'}22;color:${m[p]||'#6b7280'};border:1px solid ${m[p]||'#6b7280'}33">${p||'Medium'}</span>`;
+}
+
+function statusClass(s) {
+  if (s === 'Open') return 'status-open';
+  if (s === 'In Progress') return 'status-in-progress';
+  if (s === 'Resolved') return 'status-resolved';
+  return 'status-open';
+}
+
+function timeAgo(dateStr) {
+  const diff = (Date.now() - new Date(dateStr)) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+  return Math.floor(diff / 86400) + 'd ago';
+}
+
+// ═══════════════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════════════
+function updateUI() {
+  const authBtns = document.getElementById('auth-buttons');
+  const userProf = document.getElementById('user-profile');
+  const navDash = document.getElementById('nav-dashboard');
+  const dashSection = document.getElementById('dashboard-section');
+
+  if (currentUser) {
+    authBtns.classList.add('hidden');
+    userProf.classList.remove('hidden');
+    document.getElementById('username-display').textContent = currentUser.username;
+    document.getElementById('nav-avatar').textContent = currentUser.username[0].toUpperCase();
+
+    const roleEl = document.getElementById('nav-role-badge');
+    if (currentUser.role === 'official') {
+      roleEl.innerHTML = '<span style="font-size:0.65rem;padding:0.1rem 0.4rem;border-radius:4px;background:rgba(245,158,11,0.15);color:var(--warning);font-weight:700;margin-left:0.2rem">Official</span>';
+      navDash.classList.remove('hidden');
+      dashSection.classList.remove('hidden');
+      loadOfficialDashboard();
+    } else {
+      roleEl.innerHTML = '';
+      navDash.classList.add('hidden');
+      dashSection.classList.add('hidden');
+    }
+  } else {
+    authBtns.classList.remove('hidden');
+    userProf.classList.add('hidden');
+    navDash.classList.add('hidden');
+    dashSection.classList.add('hidden');
+  }
+}
+
+function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const users = LS.get('cp_users') || [];
+  const errEl = document.getElementById('login-error');
+
+  const user = users.find(u => u.email === email && u.password === password);
+  if (!user) {
+    errEl.textContent = 'Invalid email or password.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  errEl.classList.add('hidden');
+  currentUser = { id: user.id, username: user.username, role: user.role, email: user.email };
+  LS.set('cp_session', currentUser);
+  closeModal('login-modal');
+  updateUI();
+  renderReports();
+  toast(`Welcome back, ${user.username}! 👋`, 'success');
+}
+
+function handleRegister(e) {
+  e.preventDefault();
+  const username = document.getElementById('reg-username').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  const role = document.getElementById('reg-role').value;
+  const errEl = document.getElementById('reg-error');
+  const users = LS.get('cp_users') || [];
+
+  if (users.find(u => u.email === email)) {
+    errEl.textContent = 'Email already registered.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  if (users.find(u => u.username.toLowerCase() === username.toLowerCase())) {
+    errEl.textContent = 'Username already taken.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  errEl.classList.add('hidden');
+  const nextId = LS.get('cp_next_user_id') || users.length + 1;
+  const newUser = { id: nextId, username, email, password, role };
+  users.push(newUser);
+  LS.set('cp_users', users);
+  LS.set('cp_next_user_id', nextId + 1);
+
+  currentUser = { id: newUser.id, username: newUser.username, role: newUser.role, email: newUser.email };
+  LS.set('cp_session', currentUser);
+  closeModal('register-modal');
+  document.getElementById('register-form').reset();
+  updateUI();
+  renderReports();
+  toast(`Account created! Welcome, ${username} 🎉`, 'success');
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem('cp_session');
+  updateUI();
+  renderReports();
+  toast('You have been signed out.', 'info');
+}
+
+// ═══════════════════════════════════════════════════
+//  REPORTS
+// ═══════════════════════════════════════════════════
+function checkAuthAndReport() {
+  if (!currentUser) {
+    toast('Please sign in to submit a report.', 'error');
+    openModal('login-modal');
+    return;
+  }
+  openModal('report-modal');
+}
+
+function previewPhoto(input) {
+  const file = input.files[0];
+  const wrap = document.getElementById('photo-preview-wrap');
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('photo-preview').src = e.target.result;
+      wrap.classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+  } else {
+    wrap.classList.add('hidden');
+  }
+}
+
+function handleReportSubmit(e) {
+  e.preventDefault();
+  const lat = document.getElementById('report-lat').value;
+  const lng = document.getElementById('report-lng').value;
+  const errEl = document.getElementById('report-error');
+
+  if (!lat || !lng) {
+    errEl.textContent = 'Please pin the location on the map first.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  errEl.classList.add('hidden');
+
+  const type = document.getElementById('report-type').value;
+  const priority = document.getElementById('report-priority').value;
+  const description = document.getElementById('report-description').value;
+  const address = document.getElementById('report-address').value || 'Location on map';
+
+  // Handle photo as base64 for localStorage
+  const photoFile = document.getElementById('report-photo').files[0];
+  const submitBtn = document.getElementById('report-submit-btn');
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting…';
+
+  const doSubmit = (photoUrl) => {
+    const reports = LS.get('cp_reports') || [];
+    const nextId = LS.get('cp_next_report_id') || reports.length + 1;
+    const report = {
+      id: nextId,
+      user_id: currentUser.id,
+      username: currentUser.username,
+      type, priority, description, address,
+      latitude: parseFloat(lat), longitude: parseFloat(lng),
+      status: 'Open', upvotes: 0, upvoters: [],
+      photo_url: photoUrl, comments: [],
+      created_at: new Date().toISOString()
+    };
+    reports.unshift(report);
+    LS.set('cp_reports', reports);
+    LS.set('cp_next_report_id', nextId + 1);
+
+    closeModal('report-modal');
+    document.getElementById('report-form').reset();
+    document.getElementById('location-selected-msg').classList.add('hidden');
+    document.getElementById('photo-preview-wrap').classList.add('hidden');
+    document.getElementById('report-lat').value = '';
+    document.getElementById('report-lng').value = '';
+    if (reportMarker) { mapInstance.removeLayer(reportMarker); reportMarker = null; }
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Report';
+
+    renderReports();
+    loadMapMarkers();
+    updateStats();
+    toast('Report submitted successfully! 📍', 'success');
+  };
+
+  if (photoFile) {
+    const reader = new FileReader();
+    reader.onload = ev => doSubmit(ev.target.result);
+    reader.readAsDataURL(photoFile);
+  } else {
+    doSubmit(null);
+  }
+}
+
+function getFilteredReports() {
+  let reports = LS.get('cp_reports') || [];
+  if (activeFilter !== 'all') reports = reports.filter(r => r.status === activeFilter);
+  if (searchTerm) {
+    const q = searchTerm.toLowerCase();
+    reports = reports.filter(r =>
+      r.type.toLowerCase().includes(q) ||
+      r.description.toLowerCase().includes(q) ||
+      (r.address || '').toLowerCase().includes(q) ||
+      (r.username || '').toLowerCase().includes(q)
+    );
+  }
+  return reports;
+}
+
+function renderReports() {
+  const grid = document.getElementById('reports-grid');
+  const reports = getFilteredReports();
+
+  if (!reports.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon">🔍</div>
+      <h3>No reports found</h3>
+      <p>Try a different filter or be the first to report an issue!</p>
+    </div>`;
+    updateStats();
+    return;
+  }
+
+  grid.innerHTML = reports.map(r => {
+    const voted = currentUser && (r.upvoters||[]).includes(currentUser.id);
+    return `<div class="card report-card fade-up" onclick="showDetail(${r.id})">
+      <div class="report-card-header">
+        <div style="display:flex;align-items:center;gap:0.6rem">
+          <div class="report-type-icon" style="background:${typeColor(r.type)}22">${typeIcon(r.type)}</div>
+          <div>
+            <div style="font-weight:700;font-size:0.95rem">${r.type}</div>
+            ${priorityBadge(r.priority)}
+          </div>
+        </div>
+        <span class="status-badge ${statusClass(r.status)}">${r.status}</span>
+      </div>
+      <div class="report-desc">${r.description}</div>
+      ${r.photo_url ? `<img src="${r.photo_url}" class="report-img" alt="Report photo" onclick="event.stopPropagation()"/>` : ''}
+      <div class="report-addr"><i class="fa-solid fa-location-dot" style="margin-right:0.3rem;color:var(--primary)"></i>${r.address || 'Unknown location'}</div>
+      <div class="report-actions" onclick="event.stopPropagation()">
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <button class="upvote-btn ${voted ? 'voted' : ''}" onclick="upvote(${r.id},this)">
+            <i class="fa-solid fa-arrow-up"></i> ${r.upvotes || 0}
+          </button>
+          <button class="upvote-btn" onclick="showDetail(${r.id})">
+            <i class="fa-solid fa-comment"></i> ${(r.comments||[]).length}
+          </button>
+        </div>
+        <div class="report-meta">
+          <i class="fa-solid fa-clock"></i>${timeAgo(r.created_at)}
+          &nbsp;·&nbsp;${r.username || 'Anonymous'}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  updateStats();
+}
+
+function filterReports(status, btn) {
+  activeFilter = status;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderReports();
+}
+
+function searchReports(val) {
+  searchTerm = val;
+  renderReports();
+}
+
+function upvote(id, btn) {
+  if (!currentUser) { toast('Sign in to upvote!', 'error'); return; }
+  const reports = LS.get('cp_reports') || [];
+  const r = reports.find(x => x.id === id);
+  if (!r) return;
+  r.upvoters = r.upvoters || [];
+  if (r.upvoters.includes(currentUser.id)) {
+    r.upvotes = Math.max(0, (r.upvotes || 1) - 1);
+    r.upvoters = r.upvoters.filter(u => u !== currentUser.id);
+    btn.classList.remove('voted');
+  } else {
+    r.upvotes = (r.upvotes || 0) + 1;
+    r.upvoters.push(currentUser.id);
+    btn.classList.add('voted');
+  }
+  btn.innerHTML = `<i class="fa-solid fa-arrow-up"></i> ${r.upvotes}`;
+  LS.set('cp_reports', reports);
+}
+
+function updateStats() {
+  const all = LS.get('cp_reports') || [];
+  document.getElementById('stat-total').textContent = all.length;
+  document.getElementById('stat-open').textContent = all.filter(r => r.status === 'Open').length;
+  document.getElementById('stat-progress').textContent = all.filter(r => r.status === 'In Progress').length;
+  document.getElementById('stat-resolved').textContent = all.filter(r => r.status === 'Resolved').length;
+}
+
+// ═══════════════════════════════════════════════════
+//  REPORT DETAIL
+// ═══════════════════════════════════════════════════
+function showDetail(id) {
+  const reports = LS.get('cp_reports') || [];
+  const r = reports.find(x => x.id === id);
+  if (!r) return;
+
+  document.getElementById('detail-title').innerHTML = `${typeIcon(r.type)} ${r.type}`;
+
+  const isOfficial = currentUser && currentUser.role === 'official';
+  const isOwner = currentUser && currentUser.id === r.user_id;
+
+  document.getElementById('detail-body').innerHTML = `
+    ${r.photo_url ? `<img src="${r.photo_url}" class="detail-img" alt="Photo"/>` : ''}
+    <div class="detail-row"><span class="detail-label">Status</span><span class="status-badge ${statusClass(r.status)}">${r.status}</span></div>
+    <div class="detail-row"><span class="detail-label">Priority</span>${priorityBadge(r.priority)}</div>
+    <div class="detail-row"><span class="detail-label">Reported by</span><span>${r.username}</span></div>
+    <div class="detail-row"><span class="detail-label">Date</span><span>${new Date(r.created_at).toLocaleString()}</span></div>
+    <div class="detail-row"><span class="detail-label">Location</span><span style="font-size:0.85rem">${r.address}</span></div>
+    <div class="detail-row"><span class="detail-label">Coordinates</span><span class="font-mono text-xs">${r.latitude?.toFixed(5)}, ${r.longitude?.toFixed(5)}</span></div>
+    <div style="margin:1rem 0;padding:0.75rem;background:var(--surface2);border-radius:var(--radius-sm);font-size:0.9rem;line-height:1.6">${r.description}</div>
+
+    ${isOfficial ? `
+      <div style="margin-bottom:1rem">
+        <label class="text-muted" style="font-size:0.78rem;font-weight:600;text-transform:uppercase;letter-spacing:0.07em;display:block;margin-bottom:0.4rem">Update Status (Official)</label>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+          <button class="btn btn-sm" style="background:rgba(239,68,68,0.15);color:var(--danger);border:1px solid rgba(239,68,68,0.2)" onclick="updateStatus(${id},'Open')">Open</button>
+          <button class="btn btn-sm" style="background:rgba(245,158,11,0.15);color:var(--warning);border:1px solid rgba(245,158,11,0.2)" onclick="updateStatus(${id},'In Progress')">In Progress</button>
+          <button class="btn btn-sm" style="background:rgba(16,185,129,0.15);color:var(--success);border:1px solid rgba(16,185,129,0.2)" onclick="updateStatus(${id},'Resolved')">Resolved</button>
+        </div>
+      </div>
+    ` : ''}
+
+    ${(isOwner || isOfficial) ? `
+      <button class="btn btn-danger btn-sm" style="margin-bottom:1rem" onclick="deleteReport(${id})"><i class="fa-solid fa-trash"></i> Delete Report</button>
+    ` : ''}
+
+    <div class="comments-section">
+      <h4 style="font-size:0.9rem;font-weight:700;margin-bottom:0.75rem"><i class="fa-solid fa-comments" style="margin-right:0.35rem;color:var(--primary)"></i>Comments (${(r.comments||[]).length})</h4>
+      <div id="comments-list">
+        ${(r.comments||[]).length ? r.comments.map(c => `
+          <div class="comment">
+            <strong style="font-size:0.82rem;color:var(--primary)">${c.user}</strong>
+            <p>${c.text}</p>
+            <div class="comment-meta">${c.date}</div>
+          </div>
+        `).join('') : '<p class="text-muted text-sm">No comments yet. Be the first to comment!</p>'}
+      </div>
+      ${currentUser ? `
+        <div class="add-comment mt-3">
+          <input id="comment-input" type="text" placeholder="Add a comment…" onkeydown="if(event.key==='Enter')addComment(${id})"/>
+          <button class="btn btn-primary btn-sm" onclick="addComment(${id})"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+      ` : `<p class="text-muted text-sm mt-3"><a href="#" style="color:var(--primary)" onclick="closeModal('detail-modal');openModal('login-modal')">Sign in</a> to add a comment.</p>`}
+    </div>
+  `;
+
+  openModal('detail-modal');
+}
+
+function updateStatus(id, newStatus) {
+  if (!currentUser || currentUser.role !== 'official') return;
+  const reports = LS.get('cp_reports') || [];
+  const r = reports.find(x => x.id === id);
+  if (!r) return;
+  r.status = newStatus;
+  r.updated_at = new Date().toISOString();
+  LS.set('cp_reports', reports);
+  closeModal('detail-modal');
+  renderReports();
+  loadOfficialDashboard();
+  loadMapMarkers();
+  toast(`Status updated to "${newStatus}"`, 'success');
+}
+
+function deleteReport(id) {
+  if (!confirm('Delete this report? This cannot be undone.')) return;
+  let reports = LS.get('cp_reports') || [];
+  reports = reports.filter(r => r.id !== id);
+  LS.set('cp_reports', reports);
+  closeModal('detail-modal');
+  renderReports();
+  loadMapMarkers();
+  updateStats();
+  toast('Report deleted.', 'info');
+}
+
+function addComment(reportId) {
+  const input = document.getElementById('comment-input');
+  const text = input.value.trim();
+  if (!text || !currentUser) return;
+
+  const reports = LS.get('cp_reports') || [];
+  const r = reports.find(x => x.id === reportId);
+  if (!r) return;
+  r.comments = r.comments || [];
+  r.comments.push({ user: currentUser.username, text, date: new Date().toLocaleDateString() });
+  LS.set('cp_reports', reports);
+
+  // Re-render comments in place
+  const list = document.getElementById('comments-list');
+  list.innerHTML = r.comments.map(c => `
+    <div class="comment">
+      <strong style="font-size:0.82rem;color:var(--primary)">${c.user}</strong>
+      <p>${c.text}</p>
+      <div class="comment-meta">${c.date}</div>
+    </div>
+  `).join('');
+  input.value = '';
+  renderReports();
+}
+
+// ═══════════════════════════════════════════════════
+//  OFFICIAL DASHBOARD
+// ═══════════════════════════════════════════════════
+function loadOfficialDashboard() {
+  const reports = LS.get('cp_reports') || [];
+
+  // Stats
+  const open = reports.filter(r => r.status === 'Open').length;
+  const prog = reports.filter(r => r.status === 'In Progress').length;
+  const res = reports.filter(r => r.status === 'Resolved').length;
+  document.getElementById('dash-stats').innerHTML = `
+    <div class="dash-stat"><div class="dash-stat-val" style="color:var(--primary)">${reports.length}</div><div class="dash-stat-lbl">Total Reports</div></div>
+    <div class="dash-stat"><div class="dash-stat-val" style="color:var(--danger)">${open}</div><div class="dash-stat-lbl">Open</div></div>
+    <div class="dash-stat"><div class="dash-stat-val" style="color:var(--warning)">${prog}</div><div class="dash-stat-lbl">In Progress</div></div>
+    <div class="dash-stat"><div class="dash-stat-val" style="color:var(--success)">${res}</div><div class="dash-stat-lbl">Resolved</div></div>
+    <div class="dash-stat"><div class="dash-stat-val" style="color:var(--text)">${reports.reduce((s,r)=>s+(r.upvotes||0),0)}</div><div class="dash-stat-lbl">Total Upvotes</div></div>
+  `;
+
+  // Cards
+  const grid = document.getElementById('official-dashboard-list');
+  if (!reports.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">📋</div><h3>No reports yet</h3></div>';
+    return;
+  }
+  grid.innerHTML = reports.map(r => `
+    <div class="card dash-card">
+      <div class="dash-card-head">
+        <div class="dash-card-info">
+          <h4>${typeIcon(r.type)} ${r.type}</h4>
+          <small>${r.address || 'Unknown'} &nbsp;·&nbsp; ${timeAgo(r.created_at)} &nbsp;·&nbsp; ${r.username}</small>
+        </div>
+        <select class="status-select" onchange="updateStatus(${r.id}, this.value)">
+          <option ${r.status==='Open'?'selected':''}>Open</option>
+          <option ${r.status==='In Progress'?'selected':''}>In Progress</option>
+          <option ${r.status==='Resolved'?'selected':''}>Resolved</option>
+        </select>
+      </div>
+      <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.75rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${r.description}</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+          <span class="status-badge ${statusClass(r.status)}">${r.status}</span>
+          ${priorityBadge(r.priority)}
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="showDetail(${r.id})"><i class="fa-solid fa-eye"></i> View</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════════════
+function initMap() {
+  mapInstance = L.map('map', { zoomControl: true }).setView([51.505, -0.09], 13);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+    maxZoom: 19
+  }).addTo(mapInstance);
+
+  // Try geolocation
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      mapInstance.setView([pos.coords.latitude, pos.coords.longitude], 14);
+    }, () => {});
+  }
+
+  // Map click — place report pin
+  mapInstance.on('click', e => {
+    const { lat, lng } = e.latlng;
+    if (reportMarker) {
+      reportMarker.setLatLng(e.latlng);
+    } else {
+      const customIcon = L.divIcon({
+        html: `<div style="width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--primary);border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4)"></div>`,
+        iconSize: [28, 28], iconAnchor: [14, 28], className: ''
+      });
+      reportMarker = L.marker(e.latlng, { icon: customIcon, draggable: true }).addTo(mapInstance);
+      reportMarker.on('dragend', ev => {
+        const p = ev.target.getLatLng();
+        updatePinFields(p.lat, p.lng);
+      });
+    }
+    updatePinFields(lat, lng);
+    document.getElementById('location-selected-msg').classList.remove('hidden');
+    document.getElementById('pinned-coords').textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    // Clear error if any
+    document.getElementById('report-error').classList.add('hidden');
+    // Reverse geocode
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+      .then(r => r.json())
+      .then(d => { document.getElementById('report-address').value = d.display_name || ''; })
+      .catch(() => { document.getElementById('report-address').value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`; });
+  });
+
+  loadMapMarkers();
+}
+
+function updatePinFields(lat, lng) {
+  document.getElementById('report-lat').value = lat;
+  document.getElementById('report-lng').value = lng;
+}
+
+function getMarkerColor(status) {
+  if (status === 'Open') return '#ef4444';
+  if (status === 'In Progress') return '#f59e0b';
+  if (status === 'Resolved') return '#10b981';
+  return '#3b82f6';
+}
+
+function loadMapMarkers() {
+  if (!mapInstance) return;
+  reportMarkers.forEach(m => mapInstance.removeLayer(m));
+  reportMarkers = [];
+
+  const reports = LS.get('cp_reports') || [];
+  reports.forEach(r => {
+    if (!r.latitude || !r.longitude) return;
+    const color = getMarkerColor(r.status);
+    const marker = L.circleMarker([r.latitude, r.longitude], {
+      radius: 11, fillColor: color, color: '#fff',
+      weight: 2, opacity: 1, fillOpacity: 0.85
+    }).addTo(mapInstance);
+
+    marker.bindPopup(`
+      <div style="font-family:'DM Sans',sans-serif;min-width:200px">
+        <div style="font-weight:700;font-size:0.95rem;margin-bottom:0.4rem">${typeIcon(r.type)} ${r.type}</div>
+        <div style="font-size:0.8rem;color:#666;margin-bottom:0.4rem">${r.address || ''}</div>
+        <div style="font-size:0.85rem;margin-bottom:0.5rem;line-height:1.4">${r.description.slice(0,120)}${r.description.length>120?'…':''}</div>
+        <span style="padding:0.15rem 0.6rem;border-radius:99px;font-size:0.7rem;font-weight:700;background:${color}22;color:${color};border:1px solid ${color}44">${r.status}</span>
+        <button onclick="showDetail(${r.id})" style="margin-left:0.5rem;padding:0.2rem 0.6rem;border-radius:4px;background:#3b82f6;color:#fff;border:none;font-size:0.75rem;cursor:pointer;font-family:inherit">View</button>
+      </div>
+    `, { maxWidth: 260 });
+
+    reportMarkers.push(marker);
+  });
+}
+
+function locateMe() {
+  if (!navigator.geolocation) { toast('Geolocation not supported.', 'error'); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      mapInstance.setView([pos.coords.latitude, pos.coords.longitude], 15);
+      toast('Map centered on your location.', 'success');
+    },
+    () => toast('Could not get your location.', 'error')
+  );
+}
+
+// ═══════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════
+document.getElementById('year').textContent = new Date().getFullYear();
+
+document.addEventListener('DOMContentLoaded', () => {
+  initDB();
+  updateUI();
+  renderReports();
+  updateStats();
+  initMap();
+});
+</script>
+</body>
+</html>
